@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>✨ 魔法手势代码圣诞树 | Interactive Gesture Christmas Tree</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Ambient Vignette -->
+  <div class="vignette-overlay"></div>
+
+  <!-- Top Header -->
+  <header class="hud-header" id="hud-header">
+    <div class="brand">
+      <div class="brand-badge">
+        <span class="pulse-dot"></span>
+        <span class="code-tag">&lt;XMAS.AI /&gt;</span>
+      </div>
+      <h1 class="brand-title">Merry Christmas</h1>
+      <p class="brand-sub">交互式手势代码圣诞树 · 拖拽旋转 / 摄像头手势魔法</p>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-camera" class="glass-btn primary-glow" title="开启/关闭摄像头手势识别 (快捷键 C)">
+        <span class="btn-icon">📷</span>
+        <span class="btn-label" id="camera-btn-label">开启手势识别</span>
+      </button>
+      <button id="btn-music" class="glass-btn" title="播放/暂停圣诞音乐 (快捷键 Space)">
+        <span class="btn-icon" id="music-icon">🎵</span>
+        <span class="btn-label" id="music-label">播放圣诞音乐</span>
+      </button>
+      <button id="btn-code-aura" class="glass-btn active" aria-label="代码光环" title="显示/隐藏代码星尘符文">
+        <span class="btn-icon" aria-hidden="true">&lt;/&gt;</span>
+        <span class="btn-label">代码光环</span>
+      </button>
+      <button id="btn-hud-toggle" class="glass-btn icon-only" title="纯净观赏模式 (快捷键 H)">
+        <span class="btn-icon">👁️</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Center Gesture Toast Feedback -->
+  <div class="gesture-toast" id="gesture-toast" aria-live="polite">
+    <span class="toast-emoji" id="toast-emoji">✨</span>
+    <div class="toast-text">
+      <div class="toast-title" id="toast-title">魔法已就绪</div>
+      <div class="toast-desc" id="toast-desc">移动鼠标或开启摄像头施放手势魔法</div>
+    </div>
+  </div>
+
+  <!-- Left Music & Theme Dock -->
+  <aside class="side-panel left-panel" id="left-panel">
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>🎨</span> 梦幻配色主题
+      </div>
+      <div class="theme-grid" id="theme-grid">
+        <button class="theme-chip active" data-theme="classic">
+          <span class="swatch swatch-classic"></span>经典金绿
+        </button>
+        <button class="theme-chip" data-theme="aurora">
+          <span class="swatch swatch-aurora"></span>冰雪极光
+        </button>
+        <button class="theme-chip" data-theme="rosegold">
+          <span class="swatch swatch-rosegold"></span>浪漫粉金
+        </button>
+        <button class="theme-chip" data-theme="cyber">
+          <span class="swatch swatch-cyber"></span>赛博霓虹
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>🎶</span> 圣诞八音盒
+      </div>
+      <div class="track-list" id="track-list">
+        <button class="track-item active" data-track="0">
+          <span class="track-num">01</span>
+          <span class="track-name">Jingle Bells</span>
+          <span class="track-wave"><i></i><i></i><i></i></span>
+        </button>
+        <button class="track-item" data-track="1">
+          <span class="track-num">02</span>
+          <span class="track-name">Merry Christmas (祝圣诞)</span>
+          <span class="track-wave"><i></i><i></i><i></i></span>
+        </button>
+        <button class="track-item" data-track="2">
+          <span class="track-num">03</span>
+          <span class="track-name">Silent Night (平安夜)</span>
+          <span class="track-wave"><i></i><i></i><i></i></span>
+        </button>
+      </div>
+      <div class="volume-row">
+        <span class="vol-icon">🔊</span>
+        <input type="range" id="volume-slider" min="0" max="100" value="70" aria-label="音量" />
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Webcam PiP & Gesture Status -->
+  <aside class="side-panel right-panel" id="right-panel">
+    <div class="panel-card camera-card" id="camera-card">
+      <div class="panel-title camera-header">
+        <span>🖐️ 手势追踪视窗</span>
+        <span class="status-pill" id="camera-status">未开启</span>
+      </div>
+      <div class="camera-viewport" id="camera-viewport">
+        <video id="webcam-video" autoplay playsinline muted></video>
+        <canvas id="hand-canvas" width="320" height="240"></canvas>
+        <div class="camera-placeholder" id="camera-placeholder">
+          <div class="placeholder-icon">✨✋✨</div>
+          <p>点击上方「开启手势识别」<br />用双手操控魔法圣诞树</p>
+          <span class="placeholder-hint">无摄像头也可直接点击下方手势按钮体验</span>
+        </div>
+        <div class="detected-badge" id="detected-badge">等待手势...</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Interactive Gesture Dock (Works with both Camera & Click/Keys) -->
+  <footer class="gesture-dock" id="gesture-dock">
+    <button class="gesture-btn" data-gesture="OPEN_PALM" title="快捷键 1">
+      <span class="g-emoji">✋</span>
+      <span class="g-name">星尘绽放</span>
+      <span class="g-key">1</span>
+    </button>
+    <button class="gesture-btn active" data-gesture="FIST" title="快捷键 2">
+      <span class="g-emoji">✊</span>
+      <span class="g-name">凝聚圣诞树</span>
+      <span class="g-key">2</span>
+    </button>
+    <button class="gesture-btn" data-gesture="POINT" title="快捷键 3">
+      <span class="g-emoji">☝️</span>
+      <span class="g-name">魔法旋转</span>
+      <span class="g-key">3</span>
+    </button>
+    <button class="gesture-btn" data-gesture="VICTORY" title="快捷键 4">
+      <span class="g-emoji">✌️</span>
+      <span class="g-name">切换主题</span>
+      <span class="g-key">4</span>
+    </button>
+    <button class="gesture-btn" data-gesture="PINCH" title="快捷键 5">
+      <span class="g-emoji">🤏</span>
+      <span class="g-name">聚焦许愿星</span>
+      <span class="g-key">5</span>
+    </button>
+    <button class="gesture-btn" data-gesture="THUMBS_UP" title="快捷键 6">
+      <span class="g-emoji">👍</span>
+      <span class="g-name">烟花暴雪</span>
+      <span class="g-key">6</span>
+    </button>
+  </footer>
+
+  <!-- Floating Restore HUD Button (visible only in Pure View mode) -->
+  <button id="btn-hud-restore" class="glass-btn restore-hud-btn hidden" title="显示控制面板 (快捷键 H)">
+    ✨ 显示界面
+  </button>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
